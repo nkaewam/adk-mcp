@@ -69,7 +69,33 @@ uvx adk-mcp
 
 ## Configuration for MCP Clients
 
-To use this server with an MCP client like Claude Desktop, add the following to your configuration file (e.g., `claude_desktop_config.json`):
+### VS Code / Antigravity
+
+For VS Code (with compatible MCP extensions) or Antigravity, create a file at `.vscode/mcp-servers.json` with the following content:
+
+```json
+{
+  "mcpServers": {
+    "adk-mcp": {
+      "command": "uvx",
+      "args": ["adk-mcp"]
+    }
+  }
+}
+```
+
+### Cursor
+
+1. Open Cursor Settings.
+2. Go to **Features** > **MCP**.
+3. Click **+ Add Bot**.
+4. Set Name to `adk-mcp`.
+5. Set Type to `command`.
+6. Set Command to `uvx adk-mcp`.
+
+### Claude Desktop
+
+Add the following to your `claude_desktop_config.json`:
 
 ```json
 {
