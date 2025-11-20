@@ -112,19 +112,78 @@ def main():
 
 def _save_chunk(chunks, h1, h2, h3, content_lines, relative_path, url):
     text = '\n'.join(content_lines).strip()
-    if len(text) >= 50:
-        # Construct context-aware header
-        context_parts = []
-        if h1: context_parts.append(h1)
-        if h2: context_parts.append(h2)
-        if h3: context_parts.append(h3)
-        context_header = " > ".join(context_parts)
+    if len(text) < 50:
+        return
+
+    # Check for language tabs
+    # Pattern: === "Language" followed by indented block
+    if '=== "' in text:
+        # This chunk contains tabs, we need to split it
+        _process_language_tabs(chunks, h1, h2, h3, text, relative_path, url)
+    else:
+        # No tabs, mark as 'all'
+        _add_chunk(chunks, h1, h2, h3, text, relative_path, url, "all")
+
+def _process_language_tabs(chunks, h1, h2, h3, text, relative_path, url):
+    lines = text.split('\n')
+    common_content = []
+    language_contents = {} # language -> list of lines
+    current_language: str | None = None
+    
+    i = 0
+    while i < len(lines):
+        line = lines[i]
+        if line.strip().startswith('=== "'):
+            # Found a language tab
+            match = re.match(r'^\s*=== "([^"]+)"', line)
+            if match:
+                current_language = match.group(1).lower()
+                if current_language not in language_contents:
+                    language_contents[current_language] = []
+                i += 1
+                continue
         
-        chunks.append({
-            "text": f"Context: {context_header}\n\n{text}",
-            "path": str(relative_path),
-            "url": url
-        })
+        if current_language:
+            # Check if line is indented (part of the tab) or empty
+            if line.strip() == "" or line.startswith('    ') or line.startswith('\t'):
+                # Remove 4 spaces of indentation if present
+                content_line = line[4:] if line.startswith('    ') else (line[1:] if line.startswith('\t') else line)
+                language_contents[current_language].append(content_line)
+            else:
+                # Not indented, back to common content or new tab
+                current_language = None
+                common_content.append(line)
+        else:
+            common_content.append(line)
+        i += 1
+
+    common_text = '\n'.join(common_content).strip()
+    
+    if not language_contents:
+        # Fallback if parsing failed to find actual tabs
+        _add_chunk(chunks, h1, h2, h3, text, relative_path, url, "all")
+        return
+
+    for lang, lang_lines in language_contents.items():
+        lang_text = '\n'.join(lang_lines).strip()
+        combined_text = f"{common_text}\n\n{lang_text}".strip()
+        if len(combined_text) >= 50:
+            _add_chunk(chunks, h1, h2, h3, combined_text, relative_path, url, lang)
+
+def _add_chunk(chunks, h1, h2, h3, text, relative_path, url, language):
+    # Construct context-aware header
+    context_parts = []
+    if h1: context_parts.append(h1)
+    if h2: context_parts.append(h2)
+    if h3: context_parts.append(h3)
+    context_header = " > ".join(context_parts)
+    
+    chunks.append({
+        "text": f"Context: {context_header}\n\n{text}",
+        "path": str(relative_path),
+        "url": url,
+        "language": language
+    })
 
 if __name__ == "__main__":
     main()

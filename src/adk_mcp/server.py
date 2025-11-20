@@ -38,11 +38,12 @@ def get_db_and_model():
     return _db_table, _embedding_model
 
 @mcp.tool()
-def search_adk(query: str) -> str:
+def search_adk(query: str, language: str) -> str:
     """Search the Google ADK documentation for relevant information.
     
     Args:
         query: The search query.
+        language: The programming language to filter by ("python", "go", "java", or "all").
     """
     try:
         table, model = get_db_and_model()
@@ -51,21 +52,27 @@ def search_adk(query: str) -> str:
         query_embedding = list(model.embed([query]))[0]
         
         # Search LanceDB
-        # LanceDB's search will handle the vector comparison
-        results = table.search(query_embedding).limit(5).to_list()
+        # We'll filter by language if it's not "all"
+        search_builder = table.search(query_embedding)
+        
+        if language != "all":
+            # Filter for specific language OR general content ('all')
+            # LanceDB uses SQL-like filter syntax
+            search_builder = search_builder.where(f"language = '{language}' OR language = 'all'", prefilter=True)
+        
+        results = search_builder.limit(5).to_list()
         
         if not results:
-            return "No relevant results found."
+            return f"No relevant results found for language '{language}'."
         
         formatted_results: list[str] = []
         for i, res in enumerate(results, 1):
-            # LanceDB returns results with a '_distance' field usually, 
-            # but we just need the content.
             source = res.get('url', 'N/A')
             content = res.get('text', 'N/A')
+            res_lang = res.get('language', 'N/A')
             
             formatted_results.append(
-                f"Result {i}:\n"
+                f"Result {i} (Language: {res_lang}):\n"
                 f"Source: {source}\n"
                 f"Content:\n{content}\n"
                 f"---"
