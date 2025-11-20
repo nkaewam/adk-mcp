@@ -1,7 +1,10 @@
-.PHONY: install build-index run build clean
+.PHONY: install build-index run build clean deploy-local
 
 install:
 	uv sync
+
+deploy-local:
+	uv tool install . --force
 
 build-index:
 	uv run src/adk_mcp/builder.py
