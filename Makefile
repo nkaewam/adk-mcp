@@ -7,7 +7,7 @@ build-index:
 	uv run src/adk_mcp/builder.py
 
 run:
-	uv run src/adk_mcp/server.py
+	uv run fastmcp run src/adk_mcp/server.py
 
 build:
 	uv build

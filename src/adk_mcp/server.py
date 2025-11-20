@@ -86,9 +86,7 @@ def search_adk(query: str, language: str) -> str:
         return f"An error occurred during search: {str(e)}"
 
 def main():
-    mcp.run(
-        'streamable-http'
-    )
+    mcp.run()
 
 if __name__ == "__main__":
     main()
