@@ -4,6 +4,7 @@ from pathlib import Path
 import lancedb
 from fastembed import TextEmbedding
 import numpy as np
+import textwrap
 
 def main():
     # Path to the docs directory (assumed to be in the root of the project)
@@ -33,6 +34,11 @@ def main():
         if md_file.is_file():
             with open(md_file, 'r', encoding='utf-8') as f:
                 content = f.read()
+
+            # Resolve snippets
+            # project_root is the root of the repo (containing adk-docs)
+            # snippets are relative to adk-docs root
+            content = _resolve_snippets(content, project_root / "adk-docs")
             
             relative_path = md_file.relative_to(docs_dir)
             
@@ -184,6 +190,72 @@ def _add_chunk(chunks, h1, h2, h3, text, relative_path, url, language):
         "url": url,
         "language": language
     })
+
+def _resolve_snippets(content: str, project_root: Path) -> str:
+    # Regex to find snippet inclusions
+    # Matches: indentation, --8<--, "path/to/file[:section]"
+    snippet_pattern = re.compile(r'^(\s*)--8<--\s*"([^"]+)"\s*$', re.MULTILINE)
+    
+    def replace_snippet(match):
+        indentation = match.group(1)
+        snippet_ref = match.group(2)
+        
+        # Parse path and section
+        if ':' in snippet_ref:
+            parts = snippet_ref.split(':')
+            file_path_str = parts[0]
+            section = parts[1] if len(parts) > 1 else None
+        else:
+            file_path_str = snippet_ref
+            section = None
+            
+        # Resolve file path
+        file_path = project_root / file_path_str
+        
+        if not file_path.exists():
+            print(f"Warning: Snippet file not found: {file_path}")
+            return match.group(0)
+            
+        try:
+            with open(file_path, 'r', encoding='utf-8') as f:
+                file_content = f.read()
+        except Exception as e:
+            print(f"Error reading snippet {file_path}: {e}")
+            return match.group(0)
+            
+        if section:
+            # Extract section
+            start_marker = f"--8<-- [start:{section}]"
+            end_marker = f"--8<-- [end:{section}]"
+            
+            start_idx = -1
+            end_idx = -1
+            
+            lines = file_content.splitlines()
+            for i, line in enumerate(lines):
+                if start_marker in line:
+                    start_idx = i
+                elif end_marker in line:
+                    end_idx = i
+                    break
+            
+            if start_idx != -1 and end_idx != -1:
+                snippet_lines = lines[start_idx+1 : end_idx]
+                full_snippet = '\n'.join(snippet_lines)
+                file_content = textwrap.dedent(full_snippet)
+            else:
+                print(f"Warning: Section {section} not found in {file_path}")
+                return match.group(0)
+
+        # Apply indentation
+        if indentation:
+            lines = file_content.splitlines()
+            indented_lines = [indentation + line for line in lines]
+            return '\n'.join(indented_lines)
+        else:
+            return file_content
+
+    return snippet_pattern.sub(replace_snippet, content)
 
 if __name__ == "__main__":
     main()
