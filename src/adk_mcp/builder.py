@@ -47,36 +47,43 @@ def main():
             
             url = f"{base_url}/{url_path}"
             
-            # Simple chunking by H2
+            # Improved chunking by H2 and H3
             chunks = []
-            current_header = ""
+            current_h1 = ""
+            current_h2 = ""
+            current_h3 = ""
             current_content = []
             
-            for line in content.split('\n'):
-                if line.startswith('## '):
-                    # Save previous chunk
+            lines = content.split('\n')
+            for line in lines:
+                if line.startswith('# '):
+                    # Save previous chunk before new H1
                     if current_content:
-                        text = '\n'.join(current_content).strip()
-                        if len(text) >= 50:
-                            chunks.append({
-                                "text": f"{current_header}\n{text}" if current_header else text,
-                                "path": str(relative_path),
-                                "url": url
-                            })
-                    current_header = line # Keep the ## for context
-                    current_content = [line] # Include header in content
+                        _save_chunk(chunks, current_h1, current_h2, current_h3, current_content, relative_path, url)
+                    current_h1 = line[2:].strip()
+                    current_h2 = ""
+                    current_h3 = ""
+                    current_content = [line]
+                elif line.startswith('## '):
+                    # Save previous chunk before new H2
+                    if current_content:
+                        _save_chunk(chunks, current_h1, current_h2, current_h3, current_content, relative_path, url)
+                    current_h2 = line[3:].strip()
+                    current_h3 = ""
+                    current_content = [line]
+                elif line.startswith('### '):
+                    # Save previous chunk before new H3
+                    if current_content:
+                        _save_chunk(chunks, current_h1, current_h2, current_h3, current_content, relative_path, url)
+                    current_h3 = line[4:].strip()
+                    current_content = [line]
                 else:
                     current_content.append(line)
             
             # Last chunk
             if current_content:
-                text = '\n'.join(current_content).strip()
-                if len(text) >= 50:
-                    chunks.append({
-                        "text": f"{current_header}\n{text}" if current_header else text,
-                        "path": str(relative_path),
-                        "url": url
-                    })
+                _save_chunk(chunks, current_h1, current_h2, current_h3, current_content, relative_path, url)
+            
             all_chunks.extend(chunks)
     
     print(f"Found {len(all_chunks)} chunks.")
@@ -102,6 +109,22 @@ def main():
     print(f"Creating table {table_name}...")
     db.create_table(table_name, data=all_chunks)
     print(f"Successfully created table {table_name} with {len(all_chunks)} rows.")
+
+def _save_chunk(chunks, h1, h2, h3, content_lines, relative_path, url):
+    text = '\n'.join(content_lines).strip()
+    if len(text) >= 50:
+        # Construct context-aware header
+        context_parts = []
+        if h1: context_parts.append(h1)
+        if h2: context_parts.append(h2)
+        if h3: context_parts.append(h3)
+        context_header = " > ".join(context_parts)
+        
+        chunks.append({
+            "text": f"Context: {context_header}\n\n{text}",
+            "path": str(relative_path),
+            "url": url
+        })
 
 if __name__ == "__main__":
     main()
